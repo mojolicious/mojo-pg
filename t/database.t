@@ -6,6 +6,7 @@ use Test::More;
 
 plan skip_all => 'set TEST_ONLINE to enable this test' unless $ENV{TEST_ONLINE};
 
+use DBD::Pg qw(:pg_types);
 use Mojo::IOLoop;
 use Mojo::JSON qw(true);
 use Mojo::Pg;
@@ -162,6 +163,12 @@ subtest 'JSON' => sub {
     {unicode => {'☃' => '♥'}}, 'right structure';
 };
 
+subtest 'Data types' => sub {
+  my $db = $pg->db;
+  is $db->query('SELECT ?::TEXT AS foo', {type => PG_BYTEA, value => 'a'})->hash->{foo}, '\x61', 'right value';
+  is $db->query('SELECT ?::TEXT AS foo', 'b')->hash->{foo}, 'b', 'type has not been reused';
+};
+
 subtest 'Fork-safety' => sub {
   my $dbh = $pg->db->dbh;
   my ($connections, $current) = @_;
@@ -283,6 +290,10 @@ subtest 'Stop listening for all notifications' => sub {
   ok !$db->is_listening,                                                          'not listening';
   ok $db->listen('dbtest')->listen('dbtest2')->unlisten('dbtest2')->is_listening, 'listening';
   ok !$db->unlisten('*')->is_listening,                                           'not listening';
+  is_deeply $db->query('SELECT PG_LISTENING_CHANNELS()')->arrays->to_array, [], 'not listening on the server';
+  eval { $db->listen('*') };
+  like $@, qr/Channel name "\*" is reserved/, 'right error';
+  ok !$db->is_listening, 'not listening';
 };
 
 subtest 'Non-blocking notifications' => sub {
@@ -294,6 +305,10 @@ subtest 'Non-blocking notifications' => sub {
   $db2->notify_p(dbtest => '♥foo♥')->then(sub { $db2->notify_p('dbtest') })->wait;
   $promise->wait;
   is_deeply \@result, ['♥foo♥', ''], 'right payloads';
+  eval { $db2->notify_p(dbtest => {type => PG_BYTEA, value => 'foo'}) };
+  like $@, qr/Channel name and payload cannot be hash references/, 'right error';
+  eval { $db2->notify_p({json => 'dbtest'}) };
+  like $@, qr/Channel name and payload cannot be hash references/, 'right error';
   $db->unlisten('*');
 };
 

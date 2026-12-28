@@ -28,6 +28,13 @@
   - Fixed a memory leak in Mojo::Pg::Database when the same non-blocking query is repeated.
   - Fixed a bug in Mojo::Pg::Migrations where "$1", "?" and ":foo" in migrations were treated as placeholders. Note that
     this means placeholder characters in migrations can no longer be escaped, so "\?" has to be changed to "?".
+  - Fixed a security issue in Mojo::Pg::Database where data types were also used for later queries with the same SQL
+    that did not select a data type themselves. Statement handles with data types are no longer reused.
+  - Fixed a security issue in Mojo::Pg::Database and Mojo::Pg::PubSub where a channel named "*" could be used to stop
+    all notifications from being received. The channel name "*" is now reserved.
+  - Fixed a security issue in Mojo::Pg where the error message for invalid connection strings contained the connection
+    string, and with it the password.
+  - Fixed a bug in Mojo::Pg::Database where unlisten did not unsubscribe from all channels when used with "*".
 
 5.01  2026-10-25
   - Added support for bulk inserts to insert and insert_p methods in Mojo::Pg::Database.

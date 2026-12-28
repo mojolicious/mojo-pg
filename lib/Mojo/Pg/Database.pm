@@ -51,6 +51,7 @@ sub is_listening { !!keys %{shift->{listen} || {}} }
 sub listen {
   my ($self, $name) = @_;
 
+  croak 'Channel name "*" is reserved' if $name eq '*';
   my $dbh = $self->dbh;
   $dbh->do('LISTEN ' . $dbh->quote_identifier($name)) unless $self->{listen}{$name};
   $self->{listen}{$name} = 1;
@@ -74,6 +75,7 @@ sub notify {
 
 sub notify_p {
   my ($self, $name, $payload) = @_;
+  croak 'Channel name and payload cannot be hash references' if grep { ref eq 'HASH' } $name, $payload;
   return $self->query_p('SELECT pg_notify(?, ?)', $name, $payload)->then(sub {return});
 }
 
@@ -93,7 +95,11 @@ sub query {
   my %attrs;
   $attrs{pg_placeholder_dollaronly} = 1        if delete $self->{dollar_only};
   $attrs{pg_async}                  = PG_ASYNC if $cb;
-  my $sth = $self->dbh->prepare_cached($query, \%attrs, 3);
+
+  # Statements with data types are not cached, because DBD::Pg would use the types for later values too
+  my $dbh   = $self->dbh;
+  my $typed = grep { ref eq 'HASH' && exists $_->{type} && exists $_->{value} } @args;
+  my $sth   = $typed ? $dbh->prepare($query, \%attrs) : $dbh->prepare_cached($query, \%attrs, 3);
   local $sth->{HandleError} = sub { $_[0] = shortmess $_[0]; 0 };
 
   for (my $i = 0; $#args >= $i; $i++) {
@@ -137,7 +143,7 @@ sub unlisten {
   my ($self, $name) = @_;
 
   my $dbh = $self->dbh;
-  $dbh->do('UNLISTEN ' . $dbh->quote_identifier($name));
+  $dbh->do('UNLISTEN ' . ($name eq '*' ? '*' : $dbh->quote_identifier($name)));
   $name eq '*' ? delete $self->{listen} : delete $self->{listen}{$name};
   $self->_notifications;
   $self->_unwatch unless $self->{waiting} || $self->is_listening;
@@ -308,7 +314,10 @@ L</"query">. You can also append a callback to perform operations non-blocking.
   });
   Mojo::IOLoop->start unless Mojo::IOLoop->is_running;
 
-Use all the same argument variations you would pass to the C<delete> method of L<SQL::Abstract>.
+Use all the same argument variations you would pass to the C<delete> method of L<SQL::Abstract>. Note that
+array and hash references are never plain values, in a where clause they are operators, and as values they are handled
+like arguments of L</"query">. So anything from untrusted sources, like decoded JSON, needs to be checked for references
+first.
 
   # "DELETE FROM some_table"
   $db->delete('some_table');
@@ -363,7 +372,9 @@ with L</"query">. You can also append a callback to perform operations non-block
   });
   Mojo::IOLoop->start unless Mojo::IOLoop->is_running;
 
-Use all the same argument variations you would pass to the C<insert> method of L<SQL::Abstract>.
+Use all the same argument variations you would pass to the C<insert> method of L<SQL::Abstract>. Note that
+hash references are never plain values, they are handled like arguments of L</"query">. So anything from untrusted
+sources, like decoded JSON, needs to be checked for references first.
 
   # "INSERT INTO some_table (foo, baz) VALUES ('bar', 'yada')"
   $db->insert('some_table', {foo => 'bar', baz => 'yada'});
@@ -421,7 +432,8 @@ Check if L</"dbh"> is listening for notifications.
 
   $db = $db->listen('foo');
 
-Subscribe to a channel and receive L</"notification"> events when the L<Mojo::IOLoop> event loop is running.
+Subscribe to a channel and receive L</"notification"> events when the L<Mojo::IOLoop> event loop is running. Note
+that the channel name C<*> is reserved for L</"unlisten">.
 
 =head2 notify
 
@@ -477,11 +489,14 @@ automatically decodes all fields of the types C<json> and C<jsonb> with L<Mojo::
   $db->query('SELECT ?::JSONB AS foo', {-json => {bar => 'I ♥ Mojolicious!'}}) ->expand->hash->{foo}{bar};
 
 Hash reference arguments containing values named C<type> and C<value> can be used to bind specific L<DBD::Pg> data
-types to placeholders.
+types to placeholders. Statement handles are not reused for these queries.
 
   # Insert binary data
   use DBD::Pg ':pg_types';
   $db->query('INSERT INTO bar VALUES (?)', {type => PG_BYTEA, value => $bytes});
+
+Note that this applies to all hash reference arguments, so values from untrusted sources, like decoded JSON, need to be
+checked for references first.
 
 =head2 query_p
 
@@ -508,7 +523,10 @@ L</"query">. You can also append a callback to perform operations non-blocking.
   });
   Mojo::IOLoop->start unless Mojo::IOLoop->is_running;
 
-Use all the same argument variations you would pass to the C<select> method of L<SQL::Abstract>.
+Use all the same argument variations you would pass to the C<select> method of L<SQL::Abstract>. Note that
+array and hash references are never plain values, in a where clause they are operators, and as values they are handled
+like arguments of L</"query">. So anything from untrusted sources, like decoded JSON, needs to be checked for references
+first.
 
   # "SELECT * FROM some_table"
   $db->select('some_table');
@@ -604,7 +622,10 @@ with L</"query">. You can also append a callback to perform operations non-block
   });
   Mojo::IOLoop->start unless Mojo::IOLoop->is_running;
 
-Use all the same argument variations you would pass to the C<update> method of L<SQL::Abstract>.
+Use all the same argument variations you would pass to the C<update> method of L<SQL::Abstract>. Note that
+array and hash references are never plain values, in a where clause they are operators, and as values they are handled
+like arguments of L</"query">. So anything from untrusted sources, like decoded JSON, needs to be checked for references
+first.
 
   # "UPDATE some_table SET foo = 'bar' WHERE id = 23"
   $db->update('some_table', {foo => 'bar'}, {id => 23});

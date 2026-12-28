@@ -1,6 +1,7 @@
 package Mojo::Pg::PubSub;
 use Mojo::Base 'Mojo::EventEmitter';
 
+use Carp qw(croak);
 use Mojo::IOLoop;
 use Mojo::JSON qw(from_json to_json);
 use Mojo::Pg::Subscription;
@@ -45,6 +46,8 @@ sub json { ++$_[0]{json}{$_[1]} and return $_[0] }
 
 sub listen {
   my ($self, $name, $cb) = @_;
+
+  croak 'Channel name "*" is reserved' if $name eq '*';
 
   # Notifications can already arrive while we are subscribing
   $self->_fork_safety;
@@ -93,6 +96,7 @@ sub subscribe {
 
 sub unlisten {
   my ($self, $name, $cb) = @_;
+  croak 'Channel name "*" is reserved' if $name eq '*';
   $self->_fork_safety;
   $self->{db}->unlisten($name) if !$self->_forget($name, $cb) && $self->{db};
   return $self;
@@ -279,7 +283,7 @@ Activate automatic JSON encoding and decoding with L<Mojo::JSON/"to_json"> and L
   my $cb = $pubsub->listen(foo => sub {...});
 
 Subscribe to a channel, there is no limit on how many subscribers a channel can have. Automatic decoding of JSON text
-to Perl values can be activated with L</"json">.
+to Perl values can be activated with L</"json">. Note that the channel name C<*> is reserved.
 
   # Subscribe to the same channel twice
   $pubsub->listen(foo => sub ($pubsub, $payload) {

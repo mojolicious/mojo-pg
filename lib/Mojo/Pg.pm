@@ -35,7 +35,7 @@ sub from_string {
 
   # Protocol
   my $url = Mojo::URL->new($str);
-  croak qq{Invalid PostgreSQL connection string "$str"} unless $url->protocol =~ /^postgres(?:ql)?$/;
+  croak 'Invalid PostgreSQL connection string' unless $url->protocol =~ /^postgres(?:ql)?$/;
 
   # Connection information
   my $db  = $url->path->parts->[0];

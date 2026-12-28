@@ -90,6 +90,9 @@ subtest 'Connection string with lots of zeros' => sub {
 subtest 'Invalid connection string' => sub {
   eval { Mojo::Pg->new('http://localhost:3000/test') };
   like $@, qr/Invalid PostgreSQL connection string/, 'right error';
+  eval { Mojo::Pg->new('postgre://user:secret@localhost/test') };
+  like $@,   qr/Invalid PostgreSQL connection string/, 'right error';
+  unlike $@, qr/secret/,                               'no password';
 };
 
 done_testing();

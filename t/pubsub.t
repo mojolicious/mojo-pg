@@ -480,6 +480,24 @@ subtest 'Subscription (JSON)' => sub {
   is_deeply $test, {works => '♥'}, 'undefined values have been ignored';
 };
 
+subtest 'Reserved channel name' => sub {
+  my $pg      = Mojo::Pg->new($ENV{TEST_ONLINE});
+  my $promise = Mojo::Promise->new;
+  $pg->pubsub->listen(pstest => sub { $promise->resolve(pop) });
+  eval {
+    $pg->pubsub->listen('*' => sub { });
+  };
+  like $@, qr/Channel name "\*" is reserved/, 'right error';
+  eval { $pg->pubsub->subscribe('*') };
+  like $@, qr/Channel name "\*" is reserved/, 'right error';
+  eval { $pg->pubsub->unlisten('*') };
+  like $@, qr/Channel name "\*" is reserved/, 'right error';
+  $pg->db->notify(pstest => 'works');
+  my $test;
+  $promise->timeout(5)->then(sub { $test = shift })->catch(sub { $test = shift })->wait;
+  is $test, 'works', 'still listening';
+};
+
 subtest 'Non-blocking notify' => sub {
   my $pg = Mojo::Pg->new($ENV{TEST_ONLINE});
   my (@test, @results, $fail);
