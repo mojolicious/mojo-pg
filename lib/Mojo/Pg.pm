@@ -8,9 +8,9 @@ use Mojo::Pg::Migrations;
 use Mojo::Pg::PubSub;
 use Mojo::URL;
 use Scalar::Util qw(blessed);
-use SQL::Abstract::Pg;
+use SQL::Abstract::XS;
 
-has abstract => sub { SQL::Abstract::Pg->new(array_datatypes => 1, name_sep => '.', quote_char => '"') };
+has abstract => sub { SQL::Abstract::XS->new(array_datatypes => 1, name_sep => '.', quote_char => '"') };
 has [qw(auto_migrate parent search_path)];
 has database_class  => 'Mojo::Pg::Database';
 has dsn             => 'dbi:Pg:';
@@ -295,9 +295,9 @@ L<Mojo::Pg> implements the following attributes.
 =head2 abstract
 
   my $abstract = $pg->abstract;
-  $pg          = $pg->abstract(SQL::Abstract::Pg->new);
+  $pg          = $pg->abstract(SQL::Abstract::XS->new);
 
-L<SQL::Abstract::Pg> object used to generate CRUD queries for L<Mojo::Pg::Database>, defaults to enabling
+L<SQL::Abstract::XS> object used to generate CRUD queries for L<Mojo::Pg::Database>, defaults to enabling
 C<array_datatypes> and setting C<name_sep> to C<.> and C<quote_char> to C<">.
 
   # Generate WHERE clause and bind values

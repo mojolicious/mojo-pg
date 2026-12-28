@@ -79,6 +79,7 @@ sub query {
   my ($self, $query, @args) = @_;
   my $cb = ref $args[-1] eq 'CODE' ? pop @args : undef;
 
+  # DEPRECATED!
   ($query, @args) = $query->to_list if (blessed($query) && $query->isa('Mojo::SQL::Statement'));
 
   croak 'Non-blocking query already in progress' if $self->{waiting};
@@ -286,7 +287,7 @@ L<Mojo::Pg::Transaction/"commit"> has been called before it is destroyed.
 
   my $results = $db->delete($table, \%where, \%options);
 
-Generate a C<DELETE> statement with L<Mojo::Pg/"abstract"> (usually an L<SQL::Abstract::Pg> object) and execute it with
+Generate a C<DELETE> statement with L<Mojo::Pg/"abstract"> (usually an L<SQL::Abstract::XS> object) and execute it with
 L</"query">. You can also append a callback to perform operations non-blocking.
 
   $db->delete(some_table => sub ($db, $err, $results) {
@@ -341,7 +342,7 @@ Activate C<pg_placeholder_dollaronly> for next L</"query"> call and allow C<?> t
 
   my $results = $db->insert($table, \@values || \%fieldvals || \@fieldvals, \%options);
 
-Generate an C<INSERT> statement with L<Mojo::Pg/"abstract"> (usually an L<SQL::Abstract::Pg> object) and execute it
+Generate an C<INSERT> statement with L<Mojo::Pg/"abstract"> (usually an L<SQL::Abstract::XS> object) and execute it
 with L</"query">. You can also append a callback to perform operations non-blocking.
 
   $db->insert(some_table => {foo => 'bar'} => sub ($db, $err, $results) {
@@ -363,7 +364,7 @@ Use all the same argument variations you would pass to the C<insert> method of L
   # "INSERT INTO some_table (foo) VALUES ('bar') RETURNING id, foo"
   $db->insert('some_table', {foo => 'bar'}, {returning => ['id', 'foo']});
 
-As well as some PostgreSQL specific extensions added by L<SQL::Abstract::Pg>.
+As well as some PostgreSQL specific extensions added by L<SQL::Abstract::XS>.
 
   # "INSERT INTO some_table (foo) VALUES ('{"test":23}')"
   $db->insert('some_table', {foo => {-json => {test => 23}}});
@@ -445,12 +446,6 @@ can also append a callback to perform operations non-blocking.
   });
   Mojo::IOLoop->start unless Mojo::IOLoop->is_running;
 
-For composable SQL statements with protection from SQL injection attacks, you can also pass a L<Mojo::SQL::Statement>
-object and all bind values will be used automatically.
-
-  use Mojo::SQL qw(sql);
-  $db->query(sql('SELECT ?::INT AS foo', 23));
-
 Hash reference arguments containing a value named C<-json> or C<json> will be encoded to JSON text with
 L<Mojo::JSON/"to_json">. To accomplish the reverse, you can use the method L<Mojo::Pg::Results/"expand">, which
 automatically decodes all fields of the types C<json> and C<jsonb> with L<Mojo::JSON/"from_json"> to Perl values.
@@ -482,7 +477,7 @@ accepting a callback.
 
   my $results = $db->select($source, $fields, $where, \%options);
 
-Generate a C<SELECT> statement with L<Mojo::Pg/"abstract"> (usually an L<SQL::Abstract::Pg> object) and execute it with
+Generate a C<SELECT> statement with L<Mojo::Pg/"abstract"> (usually an L<SQL::Abstract::XS> object) and execute it with
 L</"query">. You can also append a callback to perform operations non-blocking.
 
   $db->select(some_table => ['foo'] => {bar => 'yada'} => sub ($db, $err, $results) {
@@ -504,7 +499,7 @@ Use all the same argument variations you would pass to the C<select> method of L
   # "SELECT * FROM some_table WHERE foo LIKE '%test%'"
   $db->select('some_table', undef, {foo => {-like => '%test%'}});
 
-As well as some PostgreSQL specific extensions added by L<SQL::Abstract::Pg>.
+As well as some PostgreSQL specific extensions added by L<SQL::Abstract::XS>.
 
   # "SELECT * FROM foo JOIN bar ON (bar.foo_id = foo.id)"
   $db->select(['foo', ['bar', foo_id => 'id']]);
@@ -578,7 +573,7 @@ Unsubscribe from a channel, C<*> can be used to unsubscribe from all channels.
 
   my $results = $db->update($table, \%fieldvals, \%where, \%options);
 
-Generate an C<UPDATE> statement with L<Mojo::Pg/"abstract"> (usually an L<SQL::Abstract::Pg> object) and execute it
+Generate an C<UPDATE> statement with L<Mojo::Pg/"abstract"> (usually an L<SQL::Abstract::XS> object) and execute it
 with L</"query">. You can also append a callback to perform operations non-blocking.
 
   $db->update(some_table => {foo => 'baz'} => {foo => 'bar'} => sub ($db, $err, $results) {

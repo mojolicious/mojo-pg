@@ -30,11 +30,6 @@ subtest 'Blocking select' => sub {
     'right structure';
 };
 
-subtest 'Mojo::SQL statement' => sub {
-  my $sql = sql('SELECT ?::INT AS one, ?::INT AS two', 1, 2);
-  is_deeply $pg->db->query($sql)->hash, {one => 1, two => 2}, 'right structure';
-};
-
 subtest 'Non-blocking select' => sub {
   my ($fail, $result);
   my $same;
