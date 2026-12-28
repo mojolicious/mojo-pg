@@ -60,9 +60,10 @@ subtest 'Transaction is rolled back after an exception' => sub {
   my $db = $pg->db;
   $db->query('CREATE TEMPORARY TABLE async_await_test (id INT)');
   my $insert = async sub {
+    my ($id, $fail) = @_;
     my $tx = $db->begin;
-    await $db->insert_p('async_await_test', {id => $_[0]});
-    die "Oops\n" if $_[1];
+    await $db->insert_p('async_await_test', {id => $id});
+    die "Oops\n" if $fail;
     $tx->commit;
   };
   wait_for($insert->(1));
