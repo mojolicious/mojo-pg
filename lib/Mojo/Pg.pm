@@ -233,6 +233,30 @@ multiple queries concurrently, you have to use multiple connections.
 All cached database handles will be reset automatically if a new process has been forked, this allows multiple
 processes to share the same L<Mojo::Pg> object safely.
 
+=head1 ASYNC/AWAIT
+
+And if you have L<Future::AsyncAwait> installed, you can use the C<async> and C<await> keywords with all methods that
+return promises.
+
+  use Mojolicious::Lite -signatures, -async_await;
+  use Mojo::Pg;
+
+  helper pg => sub { state $pg = Mojo::Pg->new('postgresql://postgres@/test') };
+
+  get '/' => async sub ($c) {
+    my $results = await $c->pg->db->query_p('SELECT NOW() AS now');
+    $c->render(json => $results->hash);
+  };
+
+  # Forward notifications to the browser (requires Mojolicious 9.57+)
+  websocket '/news' => async sub ($c) {
+    my $ws  = $c->accept;
+    my $sub = $c->pg->pubsub->subscribe(news => $ws);
+    while (defined(my $msg = await $sub->receive_p)) { await $ws->send_p($msg) }
+  };
+
+  app->start;
+
 =head1 GROWING
 
 And as your application grows, you can move queries into model classes.
@@ -491,6 +515,8 @@ This is the class hierarchy of the L<Mojo::Pg> distribution.
 =item * L<Mojo::Pg::PubSub>
 
 =item * L<Mojo::Pg::Results>
+
+=item * L<Mojo::Pg::Subscription>
 
 =item * L<Mojo::Pg::Transaction>
 

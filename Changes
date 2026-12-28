@@ -1,8 +1,29 @@
 
 5.02  2026-12-28
+  - Added EXPERIMENTAL module Mojo::Pg::Subscription.
+  - Added EXPERIMENTAL notify_p and subscribe methods to Mojo::Pg::PubSub.
+  - Added EXPERIMENTAL notify_p method to Mojo::Pg::Database.
   - Switched from SQL::Abstract::Pg to SQL::Abstract::XS for much faster SQL generation. Just as before, use the
     abstract attribute of Mojo::Pg to switch to any SQL generator you might prefer.
   - Deprecated support for Mojo::SQL.
+  - Changed Mojo::Pg::PubSub to be fork-safe again. Forked (and daemonized) processes get their own database connection
+    the first time they use it, and have to subscribe to channels themselves.
+  - Changed Mojo::Pg::PubSub to pass exceptions in callbacks on to the event loop, so they no longer affect other
+    subscribers or the caller of notify.
+  - Changed Mojo::Pg::PubSub to deliver notifications that arrive while a callback is running after the current one, so
+    callbacks cannot wait for other notifications with a nested event loop anymore.
+  - Changed reset method in Mojo::Pg::PubSub to no longer emit the disconnect event.
+  - Fixed a bug where Mojo::Pg::PubSub would sometimes drop healthy database connections, and miss notifications while
+    reconnecting, if notifications had already been received by another callback.
+  - Fixed a bug in Mojo::Pg::PubSub where unsubscribing in a callback could result in other subscribers missing a
+    notification.
+  - Fixed a bug in Mojo::Pg::PubSub where subscribers could receive notifications in the wrong order if a callback sent
+    more notifications.
+  - Fixed a bug in Mojo::Pg::PubSub where notifications would no longer be received if the connection was lost again
+    while reconnecting, or if the reset method had been used while reconnecting.
+  - Fixed a bug in Mojo::Pg::PubSub where notifications that arrived while subscribing could be missed.
+  - Fixed a bug in Mojo::Pg::PubSub where destroyed objects kept the event loop running.
+  - Fixed a bug in Mojo::Pg::Database where listen could not be used again for a channel after it failed.
   - Fixed a bug in Mojo::Pg::Database where non-blocking queries started from a callback would sometimes never finish.
   - Fixed a memory leak in Mojo::Pg::Database when the same non-blocking query is repeated.
   - Fixed a bug in Mojo::Pg::Migrations where "$1", "?" and ":foo" in migrations were treated as placeholders. Note that

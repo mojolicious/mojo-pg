@@ -34,7 +34,7 @@ jobs:
       - name: Install dependencies
         run: |
           cpanm -n --installdeps .
-          cpanm -n Test::Deep
+          cpanm -n Test::Deep Future::AsyncAwait
       - name: Run tests
         env:
           TEST_ONLINE: postgresql://postgres:postgres@postgres:5432/postgres

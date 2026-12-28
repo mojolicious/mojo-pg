@@ -52,7 +52,8 @@ sub listen {
   my ($self, $name) = @_;
 
   my $dbh = $self->dbh;
-  $dbh->do('LISTEN ' . $dbh->quote_identifier($name)) unless $self->{listen}{$name}++;
+  $dbh->do('LISTEN ' . $dbh->quote_identifier($name)) unless $self->{listen}{$name};
+  $self->{listen}{$name} = 1;
   $self->_watch;
   $self->_notifications;
 
@@ -69,6 +70,11 @@ sub notify {
   $self->_notifications;
 
   return $self;
+}
+
+sub notify_p {
+  my ($self, $name, $payload) = @_;
+  return $self->query_p('SELECT pg_notify(?, ?)', $name, $payload)->then(sub {return});
 }
 
 sub pid { shift->dbh->{pg_pid} }
@@ -152,15 +158,15 @@ sub _finish_when_safe {
 sub _notifications {
   my $self = shift;
 
+  # No more notifications is normal, only an exception means that the connection has been lost
   my $dbh = $self->dbh;
   my $n;
-  return undef unless $n = eval { $dbh->pg_notifies };
-  while ($n) {
+  while (eval { local $dbh->{RaiseError} = 1; $n = $dbh->pg_notifies; 1 }) {
+    return 1 unless $n;
     $self->emit(notification => @$n);
-    $n = eval { $dbh->pg_notifies };
   }
 
-  return 1;
+  return undef;
 }
 
 sub _unwatch {
@@ -423,6 +429,16 @@ Subscribe to a channel and receive L</"notification"> events when the L<Mojo::IO
   $db = $db->notify(foo => 'bar');
 
 Notify a channel.
+
+=head2 notify_p
+
+  my $promise = $db->notify_p('foo');
+  my $promise = $db->notify_p(foo => 'bar');
+
+Same as L</"notify">, but performs all operations non-blocking and returns a L<Mojo::Promise> object. Note that this
+method is B<EXPERIMENTAL> and might change without warning!
+
+  $db->notify_p(foo => 'bar')->catch(sub ($err) { warn "Notification error: $err" })->wait;
 
 =head2 pid
 

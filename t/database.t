@@ -285,6 +285,33 @@ subtest 'Stop listening for all notifications' => sub {
   ok !$db->unlisten('*')->is_listening,                                           'not listening';
 };
 
+subtest 'Non-blocking notifications' => sub {
+  my $db = $pg->db->listen('dbtest');
+  my @result;
+  my $promise = Mojo::Promise->new;
+  $db->on(notification => sub { push @result, $_[3]; $promise->resolve if @result == 2 });
+  my $db2 = $pg->db;
+  $db2->notify_p(dbtest => '♥foo♥')->then(sub { $db2->notify_p('dbtest') })->wait;
+  $promise->wait;
+  is_deeply \@result, ['♥foo♥', ''], 'right payloads';
+  $db->unlisten('*');
+};
+
+subtest 'Listen again after an error' => sub {
+  my $db = $pg->db;
+  my $tx = $db->begin;
+  eval { $db->query('does_not_exist') };
+  eval { $db->listen('dbtest') };
+  like $@, qr/transaction is aborted/, 'right error';
+  ok !$db->is_listening, 'not listening';
+  undef $tx;
+  my $payload;
+  $db->on(notification => sub { $payload = pop });
+  $db->listen('dbtest')->notify(dbtest => 'works');
+  is $payload, 'works', 'right payload';
+  $db->unlisten('*');
+};
+
 subtest 'Connection close while listening for notifications' => sub {
   my $db = $pg->db;
   ok $db->listen('dbtest')->is_listening, 'listening';
