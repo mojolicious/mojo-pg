@@ -1,4 +1,6 @@
 
+5.03  unreleased
+
 5.02  2026-12-28
   - Added EXPERIMENTAL module Mojo::Pg::Subscription.
   - Added EXPERIMENTAL notify_p and subscribe methods to Mojo::Pg::PubSub.
