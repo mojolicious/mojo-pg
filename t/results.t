@@ -114,6 +114,65 @@ subtest 'Non-blocking query where not all results have been fetched' => sub {
   is_deeply $result, [['foo'], ['foo'], ['foo']], 'right structure';
 };
 
+subtest 'Same non-blocking query from callback where not all results have been fetched' => sub {
+  my ($fail, @results);
+  my $db    = $pg->db;
+  my $query = 'SELECT name FROM results_test WHERE id < ? ORDER BY id';
+  for my $round (1 .. 3) {
+    $db->query(
+      $query,
+      3 => sub {
+        my ($db, $err, $results) = @_;
+        $fail ||= $err;
+        push @results, $results->array;
+        $db->query(
+          $query,
+          3 => sub {
+            my ($db, $err, $results) = @_;
+            $fail ||= $err;
+            push @results, @{$results->arrays};
+            Mojo::IOLoop->stop;
+          }
+        );
+      }
+    );
+    my $timeout = Mojo::IOLoop->timer(5 => sub { $fail = 'timeout'; Mojo::IOLoop->stop });
+    Mojo::IOLoop->start;
+    Mojo::IOLoop->remove($timeout);
+    last if $fail;
+  }
+  ok !$fail, 'no error' or diag $fail;
+  is_deeply \@results, [(['foo'], ['foo'], ['bar']) x 3], 'right structure';
+};
+
+subtest 'Same non-blocking query from callback where all results have been fetched' => sub {
+  my ($fail, $last);
+  my $db    = $pg->db;
+  my $query = 'SELECT name FROM results_test WHERE id < ? ORDER BY id';
+  $db->query(
+    $query,
+    3 => sub {
+      my ($db, $err, $results) = @_;
+      $fail ||= $err;
+      $results->arrays;
+      $db->query(
+        $query,
+        3 => sub {
+          my ($db, $err, $results) = @_;
+          $fail ||= $err;
+          $last = $results;
+          Mojo::IOLoop->stop;
+        }
+      );
+    }
+  );
+  my $timeout = Mojo::IOLoop->timer(5 => sub { $fail = 'timeout'; Mojo::IOLoop->stop });
+  Mojo::IOLoop->start;
+  Mojo::IOLoop->remove($timeout);
+  ok !$fail, 'no error' or diag $fail;
+  is_deeply $last->arrays->to_array, [['foo'], ['bar']], 'right structure';
+};
+
 subtest 'Transactions' => sub {
   {
     my $tx = $db->begin;

@@ -3,6 +3,7 @@
   - Switched from SQL::Abstract::Pg to SQL::Abstract::XS for much faster SQL generation. Just as before, use the
     abstract attribute of Mojo::Pg to switch to any SQL generator you might prefer.
   - Deprecated support for Mojo::SQL.
+  - Fixed a bug in Mojo::Pg::Database where non-blocking queries started from a callback would sometimes never finish.
 
 5.01  2026-10-25
   - Added support for bulk inserts to insert and insert_p methods in Mojo::Pg::Database.

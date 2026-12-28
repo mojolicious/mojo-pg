@@ -141,8 +141,12 @@ sub unlisten {
 
 sub _finish_when_safe {
   my $self = shift;
-  if ($self->{finish}) { push @{$self->{finish}}, @_ }
-  else                 { $_->finish for @_ }
+
+  # The statement handle might have been reused for the active query
+  if (my $waiting = $self->{waiting}) {
+    push @{$self->{finish}}, grep { $_ != $waiting->{sth} } @_;
+  }
+  else { $_->finish for @_ }
 }
 
 sub _notifications {
@@ -188,8 +192,10 @@ sub _watch {
       my $rv  = do { local $dbh->{RaiseError} = 0; $dbh->pg_result };
       my $err = defined $rv ? undef : $dbh->errstr;
 
+      # Has to happen before the callback, which might start another query (destroying handles would discard its result)
+      $self->_finish_when_safe(@{delete $self->{finish}});
+
       $self->$cb($err, $self->results_class->new(db => $self, sth => $sth, rv => $rv));
-      $self->_finish_when_safe(@{delete $self->{finish}}) if $self->{finish};
       $self->_unwatch unless $self->{waiting} || $self->is_listening;
     }
   )->watch($self->{handle}, 1, 0);
