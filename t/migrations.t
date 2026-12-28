@@ -143,6 +143,39 @@ subtest 'Migrate automatically with shared connection cache' => sub {
   is_deeply $pg5->db->query('SELECT * FROM migration_test_six')->hashes->to_array,  [],             'right structure';
 };
 
+subtest 'Placeholder characters in migrations' => sub {
+  $pg->migrations->name('migrations_test4')->from_string(<<'EOF');
+-- 1 up
+CREATE TABLE migration_test_seven (foo TEXT);
+CREATE TABLE migration_test_eight (foo INT, bar INT);
+PREPARE migration_test_seven_insert (TEXT) AS INSERT INTO migration_test_seven VALUES ($1);
+EXECUTE migration_test_seven_insert('first');
+EXECUTE migration_test_seven_insert('second');
+DEALLOCATE migration_test_seven_insert;
+PREPARE migration_test_eight_insert (INT, INT) AS INSERT INTO migration_test_eight VALUES ($1, $2);
+EXECUTE migration_test_eight_insert(23, 24);
+DEALLOCATE migration_test_eight_insert;
+CREATE FUNCTION migration_test_add_one(INT) RETURNS INT LANGUAGE SQL RETURN $1 + 1;
+-- 2 up
+CREATE TABLE migration_test_nine AS
+  SELECT '{"foo": 1}'::JSONB ? 'foo' AS foo, (ARRAY[1, 2, 3])[2:three] AS bar FROM (SELECT 3 AS three) AS baz;
+-- 2 down
+DROP TABLE migration_test_nine;
+-- 1 down
+DROP FUNCTION migration_test_add_one(INT);
+DROP TABLE migration_test_eight;
+DROP TABLE migration_test_seven;
+EOF
+  is $pg->migrations->migrate(1)->active, 1, 'active version is 1';
+  is_deeply $pg->db->query('SELECT * FROM migration_test_seven')->hashes, [{foo => 'first'}, {foo => 'second'}],
+    'right structure';
+  is_deeply $pg->db->query('SELECT * FROM migration_test_eight')->hashes, [{foo => 23, bar => 24}], 'right structure';
+  is $pg->db->query('SELECT migration_test_add_one(41) AS test')->hash->{test}, 42, 'right result';
+  is $pg->migrations->migrate->active,                                          2,  'active version is 2';
+  is_deeply $pg->db->query('SELECT * FROM migration_test_nine')->hashes, [{foo => 1, bar => [2, 3]}], 'right structure';
+  is $pg->migrations->migrate(0)->active, 0, 'active version is 0';
+};
+
 subtest 'Unknown version' => sub {
   eval { $pg->migrations->migrate(23) };
   like $@, qr/Version 23 has no migration/, 'right error';

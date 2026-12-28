@@ -79,9 +79,13 @@ sub migrate {
 
   my $sql = $self->sql_for($active, $target);
   warn "-- Migrate ($active -> $target)\n$sql\n" if DEBUG;
-  $sql .= ';INSERT INTO mojo_migrations (name, version) VALUES ($2, $1)';
-  $sql .= ' ON CONFLICT (name) DO UPDATE SET version = $1;';
-  $db->query($sql, $target, $self->name) and $tx->commit;
+
+  # No bind values, so DBD::Pg does not look for placeholders in the migration
+  $db->dbh->do($sql);
+  $db->query(
+    'INSERT INTO mojo_migrations (name, version) VALUES ($1, $2) ON CONFLICT (name) DO UPDATE SET version = $2',
+    $self->name, $target);
+  $tx->commit;
 
   return $self;
 }

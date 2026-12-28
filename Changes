@@ -5,6 +5,8 @@
   - Deprecated support for Mojo::SQL.
   - Fixed a bug in Mojo::Pg::Database where non-blocking queries started from a callback would sometimes never finish.
   - Fixed a memory leak in Mojo::Pg::Database when the same non-blocking query is repeated.
+  - Fixed a bug in Mojo::Pg::Migrations where "$1", "?" and ":foo" in migrations were treated as placeholders. Note that
+    this means placeholder characters in migrations can no longer be escaped, so "\?" has to be changed to "?".
 
 5.01  2026-10-25
   - Added support for bulk inserts to insert and insert_p methods in Mojo::Pg::Database.
