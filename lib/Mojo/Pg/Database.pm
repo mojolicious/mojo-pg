@@ -189,7 +189,8 @@ sub _watch {
       return if !$self->{waiting} || !do { local $dbh->{RaiseError} = 0; $dbh->pg_ready };
       my ($sth, $cb) = @{delete $self->{waiting}}{qw(sth cb)};
 
-      my $rv  = do { local $dbh->{RaiseError} = 0; $dbh->pg_result };
+      # Has to be called on the statement handle, the database handle version leaks memory in some versions of DBD::Pg
+      my $rv  = do { local $sth->{RaiseError} = 0; $sth->pg_result };
       my $err = defined $rv ? undef : $dbh->errstr;
 
       # Has to happen before the callback, which might start another query (destroying handles would discard its result)

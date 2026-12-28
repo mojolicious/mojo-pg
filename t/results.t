@@ -6,7 +6,8 @@ use Test::More;
 
 plan skip_all => 'set TEST_ONLINE to enable this test' unless $ENV{TEST_ONLINE};
 
-use DBD::Pg qw(:pg_types);
+use DBD::Pg    qw(:async :pg_types);
+use Mojo::File qw(tempfile);
 use Mojo::Pg;
 use Mojo::Promise;
 use Mojo::Util qw(encode);
@@ -171,6 +172,21 @@ subtest 'Same non-blocking query from callback where all results have been fetch
   Mojo::IOLoop->remove($timeout);
   ok !$fail, 'no error' or diag $fail;
   is_deeply $last->arrays->to_array, [['foo'], ['bar']], 'right structure';
+};
+
+subtest 'Same non-blocking query repeated (previous results are freed)' => sub {
+  my $db    = $pg->db;
+  my $dbh   = $db->dbh;
+  my $query = 'SELECT 1';
+  $db->query_p($query)->wait;
+
+  # Count how often libpq is asked to free a result
+  my $file = tempfile;
+  my $sth  = $dbh->prepare_cached($query, {pg_async => PG_ASYNC}, 3);
+  $_->trace($dbh->parse_trace_flag('pglibpq'), "$file") for $dbh, $sth;
+  $db->query_p($query)->wait for 1 .. 5;
+  $_->trace(0, undef)        for $dbh, $sth;
+  is scalar(grep {/^PQclear/} split /\n/, $file->slurp), 5, 'all previous results have been freed';
 };
 
 subtest 'Transactions' => sub {
